@@ -175,7 +175,7 @@ tf_base <- sub("\\.[0-9]+$", "", rownames(sum_motif_matches))
 summed_matches <- as.matrix(tapply(sum_motif_matches[, "SOX4"], tf_base, sum))
 
 # -----------------------------------------------------------------
-# SOX4 regulatory region motif match heatmap (Supplementary Fig 5A)
+# SOX4 regulatory region motif match heatmap (Supplementary Fig 5B)
 # -----------------------------------------------------------------
 
 p2 <- Heatmap(

@@ -406,11 +406,10 @@ plt.savefig(f"{datadir}/TF_footprinting/plots/scprinter_FOXA1_NFI_motif_jaccard_
 plt.close()
 
 
-# The motif match analysis in Supplementary Fig 5A will be done in R with motifmatchR package (scprinter_chromvar_peaks_motif_match_analysis.R)
 # Let's visualize NFI expression as UMAPs
 
 # -------------------------------------------------
-# NFI gene expression UMAPs (Supplementary Fig 5B)
+# NFI gene expression UMAPs (Supplementary Fig 5A)
 # -------------------------------------------------
 
 
@@ -445,82 +444,9 @@ def plot_umap(data, feature, basis, cmap, filename, vmin=None, vmax=None, data_t
 
 
 for feature in TFs_to_keep: 
-        expr_path = os.path.join(datadir, f"{datadir}/TF_footprinting//feature_umaps/lncap_scRNA_{feature}_expr_umap_{date}.pdf")
+        expr_path = os.path.join(datadir, f"{datadir}/TF_footprinting/feature_umaps/lncap_scRNA_{feature}_expr_umap_{date}.pdf")
         plot_umap(rna, feature, "X_umap_comb", cmap, expr_path,vmin="p5", vmax="p95", data_type="rna")
 
 
 
-
-# Generate TF data for Fig. 4F
-
-# TFBS data:
-TFs = ['NFIA', 'NFIX', 'NFIB', 'NFIC','FOXA1']
-scores = TFBS_scores_long[TFBS_scores_long['TF'].isin(TFs)]
-scores = scores[['chrom', 'start', 'end', 'TF']]
-scores['TF'] = scores['TF'].str.replace(r'^NFI[A-Z]*$', 'NFI', regex=True)
-
-
-import pyranges as pr
-
-gr_tfbs = pr.PyRanges(scores.rename(columns={
-    "chrom":"Chromosome",
-    "start":"Start",
-    "end":"End"
-}))
-
-
-# AR motif matches:
-andr_bed = pd.read_csv(f'{datadir}data/SOX4_region_motif_matches_AR_hocomoco.bed',  sep = '\t', header=None)
-andr_bed.columns = ['Chromosome','Start', 'End', 'TF']
-andr_bed['TF'] = andr_bed['TF'].str.replace(r'^ANDR.*', 'AR', regex=True)
-
-gr_ar = pr.PyRanges(andr_bed)
-
-## de novo hits
-# combine top three significant de novo matches into one column
-hits_denovo['known_matches'] = hits_denovo[['match0', 'match1', 'match2']].agg('/'.join, axis=1)
-
-# rename the NFI motif matches as NFI and those that have significant FOX motif matches (incl. FOXA1), rename as FOXA1
-def simplify_tf(tf_string):
-    parts = tf_string.replace("/", ",").split(",")
-    groups = set()
-    for p in parts:
-        p = p.strip()
-        if p.startswith("NFI"):
-            groups.add("NFI")
-        elif p.startswith("FOX"):
-            groups.add("FOXA1")
-        else:
-            groups.add(p)
-    return ",".join(sorted(groups))
-
-denovo["TF"] = denovo["known_matches"].apply(simplify_tf)
-denovo = denovo[['chr','start','end','TF']]
-
-denovo_gr = pr.PyRanges(denovo.rename(columns={
-    "chr":"Chromosome",
-    "start":"Start",
-    "end":"End"
-}))
-
-# combine AR matches, TFBS, de novo match information into one pyranges object 
-gr = pr.concat([gr_ar, gr_tfbs,denovo_gr])
-
-merged = gr.cluster(slack=100)  # merge intervals within 100 bp
-
-df = merged.df
-
-grouped = (
-    df.groupby(['Chromosome','Cluster'])
-      .agg(
-          start=('Start','min'), # smallest end position in cluster
-          end=('End','max'), # largest end position in cluster
-        TFs=("TF", lambda x: "/".join(sorted(set(x)))) # x is TFs in group, set ensures that the TFs are unique, sort alphabetically and combine into one string
-      )
-      .reset_index() # turn grouped index back to normal
-)
-
-del grouped['Cluster'] 
-
-# This will be used to visualize the track in Fig 4F
-grouped.to_csv(f'{datadir}data/scRNA_SOX4_regulatory_region_TFs_clean.bed', sep='\t', header=False, index=False)
+# The motif match analysis in Supplementary Fig 5B will be done in R with motifmatchR package (scprinter_chromvar_peaks_motif_match_analysis.R)
