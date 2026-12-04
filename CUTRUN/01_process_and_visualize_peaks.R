@@ -3,6 +3,8 @@ suppressPackageStartupMessages({
     library(csaw)
     library(GenomicRanges)
     library(edgeR)
+    library(regioneR)
+    library(BSgenome.Hsapiens.UCSC.hg38.masked)
 })
 
 datadir = getwd()
@@ -66,24 +68,24 @@ peak_abundances <- lapply(
 
 lapply(peak_counts, function(x) summary(aveLogCPM(asDGEList(x))))
 # $LNCaP_48h_enza_NFIC
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-# -0.6783  0.7502  1.7299  1.7404  2.6762  7.2467 
+#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+# -0.6783  0.7502  1.7299  1.7404  2.6762  7.2467
 
 # $LNCaP_AR
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-# -1.4259  0.3602  1.1327  1.1237  1.8670  6.2770 
+#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+# -1.4259  0.3602  1.1327  1.1237  1.8670  6.2770
 
 # $LNCaP_NFIC
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#  -1.250   1.039   1.668   1.742   2.360   6.086 
+#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+#  -1.250   1.039   1.668   1.742   2.360   6.086
 
 # $ResA_NFIC
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-# -0.7191  1.2891  2.0509  2.0989  2.8635  7.0514 
+#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+# -0.7191  1.2891  2.0509  2.0989  2.8635  7.0514
 
 # $ResB_NFIC
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-# -0.4672  1.6787  2.3460  2.3935  3.0660  6.7344 
+#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+# -0.4672  1.6787  2.3460  2.3935  3.0660  6.7344
 
 
 # --> let's not remove any peaks based on counts yet
@@ -165,7 +167,7 @@ support <- sapply(nfi_peaks_gr, function(x) {
 nfi_consensus <- nfi_merged[rowSums(support) >= 2]
 
 # take AR peaks
-# combine AR and NFIC consensus peaks and merge overlaps 
+# combine AR and NFIC consensus peaks and merge overlaps
 # these are solely derived from LNCaP AR dataset
 ar_gr <- GRanges(peak_summits_filt[["LNCaP_AR"]])
 # AR consensus peaks:
@@ -179,10 +181,10 @@ nfi_support <- countOverlaps(all_peaks, nfi_consensus) > 0
 # AR only: overlaps only AR consensus peaks
 # NFIC only: overlaps only NFIC consensus peaks
 # Shared: overlaps both AR and NFIC consensus peaks
-peak_class <- rep(NA, length(all_peaks)) 
-peak_class[ ar_support & !nfi_support] <- "AR_only" 
-peak_class[!ar_support & nfi_support] <- "NFIC_only" 
-peak_class[ ar_support & nfi_support] <- "Shared" 
+peak_class <- rep(NA, length(all_peaks))
+peak_class[ ar_support & !nfi_support] <- "AR_only"
+peak_class[!ar_support & nfi_support] <- "NFIC_only"
+peak_class[ ar_support & nfi_support] <- "Shared"
 all_peaks$peak_class <- peak_class
 
 
@@ -200,21 +202,21 @@ tapply(peak_abundances, peak_class, summary)
 
 
 # $AR_only
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-# -1.6529 -0.8250 -0.2544 -0.2122  0.2901  3.5070 
+#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+# -1.6529 -0.8250 -0.2544 -0.2122  0.2901  3.5070
 
 # $NFIC_only
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-# -1.0204  0.5236  0.9377  1.0523  1.4663  5.0925 
+#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+# -1.0204  0.5236  0.9377  1.0523  1.4663  5.0925
 
 # $Shared
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-# -0.3881  1.3398  2.0024  2.1506  2.8374  6.7597 
+#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+# -0.3881  1.3398  2.0024  2.1506  2.8374  6.7597
 
 # assign peak interval as the peak names
 rownames(peak_counts_consensus) <- paste0(seqnames(all_peaks), "-", start(all_peaks), "-",end(all_peaks))
 
-
+# checkups
 sapply(c(-1,-0.75,-0.5,-0.25, 0, 1, 2), function(th) {
 sum(peak_abundances > th)
 })
@@ -246,76 +248,13 @@ rowData(peak_counts_consensus)$peak_class == "Shared"
 
 samples_reps <- unlist(sample_groups, use.names = FALSE)
 
-# add the colnames 
+# add the colnames
 colnames(peak_counts_consensus) <- samples_reps
 colnames(counts) <- samples_reps
 
 
 AR_cols <- grep("^LNCaP_AR", colnames(counts))
 NFIC_cols <- setdiff(seq_len(ncol(counts)), AR_cols)
-
-
-# some sanity checks to verigy that signal distribution agrees with assigned peak class
-# The AR samples should have highest counts on Shared and AR-only peaks, lowest on NFIC-only
-tapply(
-    rowMeans(counts[, AR_cols]),
-    peak_class_filt,
-    summary
-)
-
-# $AR_only
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#    3.00    7.00   10.50   15.83   17.50  526.50 
-
-# $NFIC_only
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#   0.000   4.500   7.500   8.774  11.500  58.000 
-
-# $Shared
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#    3.50   20.50   32.00   45.76   54.50 1193.00 
-
-
-# The NFIC samples should have highest counts on Shared and NFIC-only peaks, lowest on AR-only
-tapply(
-    rowMeans(counts[, NFIC_cols]),
-    peak_class_filt,
-    summary
-)
-
-
-# $AR_only
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#   0.125   2.125   3.875   4.697   6.250  52.875 
-
-# $NFIC_only
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#   1.875   9.875  14.000  18.388  21.125 268.500 
-
-# $Shared
-#    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#    3.25   16.38   27.62   44.06   52.50  876.75 
-
-
-
-# further sanity check, mean signal per peak (in the same cellular background, i.e. control LNCaP parental cells)
-ar_means <- rowMeans(counts[, grep("^LNCaP_AR", colnames(counts))])
-nfic_means <- rowMeans(counts[, grep("^LNCaP_NFIC", colnames(counts))])
-
-# AR vs. NFIC enrichment
-logFC <- log2((ar_means + 1)/(nfic_means + 1)) # pseudocount 1 prevents division by zero
-# positive values indicate AR-biased signal, negative NFIC-biased
-
-# plot the ratio 
-png(paste0(datadir, "/figures/AR_NFIC_peak_counts_log2fc_boxplot.png"),width = 600,height = 600)
-
-boxplot(
-    logFC ~ peak_class_filt,
-    ylab = "log2(AR / NFIC)"
-)
-
-abline(h = 0, lty = 2, col = "red")
-dev.off()
 
 
 # calculate the distance between peak summits on the peaks
@@ -390,7 +329,9 @@ dist_df$distance <- abs(dist_df$summit_start_AR - dist_df$summit_start_NFIC)
 
 # keep only the pairs with distance max. 100 bp
 close_pairs <- dist_df[dist_df$distance <= 100,]
-head(close_pairs)
+# Mean distance:
+# > mean(close_pairs$distance)
+# [1] 39.63237
 
 peak_summary <- data.frame()
 peak_ids <- unique(close_pairs$peak_id)
@@ -405,7 +346,7 @@ peak_summary <- do.call(
         min_dist <- min(df$distance) # min distance between summit pairs
         mean_dist <- mean(df$distance) # mean distance of summit pairs
         max_dist <- max(df$distance) # max distance between summit pairs
-        # report each unique summit pair within the distance of 100 bp 
+        # report each unique summit pair within the distance of 100 bp
         pairs <- unique(
             paste(df$sample_AR, df$sample_NFIC, sep = " vs ")
         )
@@ -441,24 +382,23 @@ keep2 <- rownames(peak_counts_consensus) %in% unique(all_peaks_filtered$peak_id)
 
 peak_counts_consensus <- peak_counts_consensus[keep2, ]
 
-
-
-#sanity check
-all(
-    rownames(peak_counts_consensus[keep2, ]) %in%
-    all_peaks_filtered$peak_id
-    )
-
+#sanity checks
+all(rownames(peak_counts_consensus) %in% all_peaks_filtered$peak_id)
 # TRUE
+all(all_peaks_filtered$peak_id %in% rownames(peak_counts_consensus))
+# TRUE
+nrow(peak_counts_consensus) == nrow(all_peaks_filtered)
+# TRUE
+all(rownames(peak_counts_consensus) == all_peaks_filtered$peak_id)
+# TRUE
+
 qsave(peak_counts_consensus, paste0(datadir, '/rds/ar_nfi_consensus_peak_counts_shared_peaks_filtered_by_summit_dist_max_100bp_rse.qs'))
 qsave(all_peaks_filtered, paste0(datadir, '/rds/all_peaks_w_shared_peaks_filtered_by_summit_dist_max_100bp.qs'))
 qsave(peak_summary, paste0(datadir, '/rds/summary_shared_peaks_filtered_by_summit_dist_max_100bp.qs'))
 
 all_peaks_filtered <- qread(paste0(datadir, '/rds/all_peaks_w_shared_peaks_filtered_by_summit_dist_max_100bp.qs'))
 
-
 bed_df <- all_peaks_filtered
-
 # convert to BED coordinates
 bed_df$start <- bed_df$start - 1
 
@@ -466,25 +406,22 @@ write.table(bed_df[, c("seqnames", "start", "end", "peak_id", "peak_class")], pa
 
 peak_classes_unique <- unique(bed_df$peak_class)
 
+# Used for motif enrichment analysis with Homer
 for (i in peak_classes_unique){
     df <- bed_df[bed_df$peak_class == i,]
     write.table(df[, c("seqnames", "start", "end", "peak_id")],
     file=paste0(datadir, '/peaks/',i,'_peaks_consensus_filtered.bed'), sep='\t', quote=F, row.names=F, col.names=F)
 }
 
-# > mean(close_pairs$distance)
-# [1] 39.63237
-
 
 # -----------------------------------
-# Venn plot of peak classes (Fig 5A) 
+# Venn plot of peak classes (Fig 5B)
 # -----------------------------------
 
 
 library(VennDiagram)
 set1 <- all_peaks_filtered$peak_id[all_peaks_filtered$peak_class %in% c('AR_only', 'Shared')]
 set2 <- all_peaks_filtered$peak_id[all_peaks_filtered$peak_class %in% c('NFIC_only', 'Shared')]
-
 
 
 colors = c("#6082B6", "#549D89")
@@ -516,3 +453,43 @@ grid.draw(venn.plot)
 
 dev.off()
 
+# Statistics for the Venn diagram
+
+# Extended summits to granges
+to_gr_summits <- function(cond, reps) {
+    # use the peaks passing the replicate filtering
+    keep_names <- peak_summits_filt[[cond]]$peak_name
+    # convert to genomicranges
+    g <- unlist(GRangesList(lapply(peak_summits_raw_gr[reps], function(x)
+        granges(x[x$peak_name %in% keep_names]))))
+    # standard chromosomes only
+    g <- keepStandardChromosomes(g, pruning.mode = "coarse")
+    # extend each summit to 101 bp (±50), so two windows overlap when their summits are within about 100 bp
+    # pool replicates and merge overlapping windows: an A-B overlap = at least one AR and one NFIC summit within ~100 bp
+    reduce(resize(g, 101, fix = "center"))
+}
+
+ar_reps = sample_groups[['LNCaP_AR']]
+nfic_reps = sample_groups[['LNCaP_NFIC']]
+
+A <- to_gr_summits("LNCaP_AR", ar_reps)
+B <- to_gr_summits("LNCaP_NFIC", nfic_reps)
+
+set.seed(1)
+pt <- overlapPermTest(A, B, ntimes = 1000, genome = "hg38", alternative= "greater",count.once = TRUE, mc.cores = 4)
+
+print(pt)
+# print(pt)
+# $numOverlaps
+# P-value: 0.000999000999000999
+# Z-score: 1685.7787
+# Number of iterations: 1000
+# Alternative: greater
+# Evaluation of the original region set: 74116
+# Evaluation function: numOverlaps
+# Randomization function: randomizeRegions
+
+# attr(,"class")
+# [1] "permTestResultsList"
+
+qsave(pt, paste0(datadir, "/rds/AR_NFIC_summit_permtest.qs"))

@@ -99,6 +99,7 @@ plot_data$logP <- abs(as.numeric(plot_data$'Log P-value'))
 # |logP| = 500 corresponds to P = 10^-500, thus very significant still
 
 
+
 # -----------------------------------------------
 # Motif enrichment dotplot (Supplementary Fig 6A) 
 # -----------------------------------------------
